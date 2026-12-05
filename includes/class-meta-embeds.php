@@ -33,17 +33,19 @@ class Meta_Embeds {
 	 *   - embed_script: Base URL of the embed SDK script (used for stripping inline tags).
 	 *   - enqueue_url: (optional) Full URL to enqueue if different from embed_script
 	 *                  (e.g. Facebook SDK requires a #xfbml=1 fragment to auto-render).
+	 *   - themes: (optional) Values the endpoint accepts for its `theme` parameter.
 	 *
 	 * @var array
 	 */
 	private $providers = array(
 		'threads'        => array(
 			'patterns'     => array(
-				'#https?://(www\.)?threads\.(com|net)/@[^/]+/post/.+#i',
+				'#https?://(www\.)?threads\.(com|net)/@.+#i',
 				'#https?://(www\.)?threads\.(com|net)/t/.+#i',
 			),
 			'endpoint'     => 'https://graph.threads.com/oembed',
 			'embed_script' => 'https://www.threads.com/embed.js',
+			'themes'       => array( 'light', 'dark', 'auto' ),
 		),
 		'instagram'      => array(
 			'patterns'     => array(
@@ -89,8 +91,8 @@ class Meta_Embeds {
 	private function __construct() {
 		add_action( 'init', array( $this, 'register_oembed_providers' ) );
 		add_action( 'init', array( $this, 'register_block_variations' ) );
-		add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_embed_scripts' ) );
 		add_filter( 'embed_oembed_html', array( $this, 'filter_embed_html' ) );
+		add_filter( 'oembed_fetch_url', array( $this, 'add_theme_to_fetch_url' ), 10, 2 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_assets' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_info' ), 10, 3 );
 	}
@@ -137,39 +139,78 @@ class Meta_Embeds {
 	}
 
 	/**
+	 * Pass the embed's theme (light, dark, or auto) along to providers that support it.
+	 *
+	 * The theme is saved on the embed URL, for example
+	 * https://www.threads.com/@meta?theme=dark.
+	 *
+	 * @param string $provider_url The oEmbed request URL.
+	 * @param string $url          The URL being embedded.
+	 * @return string
+	 */
+	public function add_theme_to_fetch_url( $provider_url, $url ) {
+		foreach ( $this->providers as $provider ) {
+			if ( empty( $provider['themes'] ) || 0 !== strpos( $provider_url, $provider['endpoint'] . '?' ) ) {
+				continue;
+			}
+
+			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+			if ( isset( $query['theme'] ) && in_array( $query['theme'], $provider['themes'], true ) ) {
+				$provider_url = add_query_arg( 'theme', $query['theme'], $provider_url );
+			}
+		}
+
+		return $provider_url;
+	}
+
+	/**
 	 * Register block editor variations for embed blocks.
 	 */
 	public function register_block_variations() {
 		wp_register_script(
 			'meta-embeds-block-variations',
 			META_EMBEDS_PLUGIN_URL . 'src/blocks/meta-embed/index.js',
-			array( 'wp-blocks', 'wp-i18n', 'wp-element', 'wp-dom-ready' ),
+			array( 'wp-blocks', 'wp-i18n', 'wp-element', 'wp-dom-ready', 'wp-hooks', 'wp-compose', 'wp-block-editor', 'wp-components', 'wp-url' ),
 			META_EMBEDS_VERSION,
 			true
 		);
 	}
 
 	/**
-	 * Enqueue embed SDK scripts on the frontend when embeds are present.
+	 * Replace the embed SDK script tag in oEmbed HTML with an enqueued copy.
+	 *
+	 * The oEmbed response includes a script tag for the provider's embed SDK.
+	 * We remove that tag and enqueue the SDK instead, so that it loads once per
+	 * page with a deferred loading strategy. Since the tag in the response can
+	 * use a different subdomain, language, or version than ours, we match any
+	 * script from the provider's domain.
+	 *
+	 * @param string $html The oEmbed HTML.
+	 * @return string Filtered HTML without embed SDK script tags.
 	 */
-	public function maybe_enqueue_embed_scripts() {
-		global $post;
-
-		if ( ! is_singular() || ! $post ) {
-			return;
-		}
-
-		$enqueued = array();
+	public function filter_embed_html( $html ) {
+		$stripped = array();
 		foreach ( $this->providers as $name => $provider ) {
-			if ( in_array( $provider['embed_script'], $enqueued, true ) ) {
+			$host   = wp_parse_url( $provider['embed_script'], PHP_URL_HOST );
+			$domain = implode( '.', array_slice( explode( '.', $host ), -2 ) );
+			if ( in_array( $domain, $stripped, true ) ) {
 				continue;
 			}
-			if ( $this->post_has_embed( $post, $provider['patterns'] ) ) {
-				$src = isset( $provider['enqueue_url'] ) ? $provider['enqueue_url'] : $provider['embed_script'];
+			$stripped[] = $domain;
+
+			$html = preg_replace(
+				'#<script[^>]*\ssrc=["\'](https?:)?//([a-z0-9-]+\.)*' . preg_quote( $domain, '#' ) . '/[^"\']*["\'][^>]*>\s*</script>#i',
+				'',
+				$html,
+				-1,
+				$count
+			);
+
+			if ( $count ) {
 				// phpcs:disable WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External CDN script, no local version.
 				wp_enqueue_script(
 					"meta-embeds-{$name}-sdk",
-					$src,
+					isset( $provider['enqueue_url'] ) ? $provider['enqueue_url'] : $provider['embed_script'],
 					array(),
 					null,
 					array(
@@ -178,34 +219,7 @@ class Meta_Embeds {
 					)
 				);
 				// phpcs:enable WordPress.WP.EnqueuedResourceParameters.MissingVersion
-				$enqueued[] = $provider['embed_script'];
 			}
-		}
-	}
-
-	/**
-	 * Remove embed SDK script tags from oEmbed HTML.
-	 *
-	 * The oEmbed response includes an inline script tag for the embed SDK.
-	 * Since we enqueue the SDK separately via wp_enqueue_script() with a
-	 * deferred loading strategy, we strip the inline tag to prevent the
-	 * script from loading twice.
-	 *
-	 * @param string $html The oEmbed HTML.
-	 * @return string Filtered HTML without embed SDK script tags.
-	 */
-	public function filter_embed_html( $html ) {
-		$stripped = array();
-		foreach ( $this->providers as $provider ) {
-			if ( in_array( $provider['embed_script'], $stripped, true ) ) {
-				continue;
-			}
-			$html       = preg_replace(
-				'#<script[^>]*\ssrc=["\']' . preg_quote( $provider['embed_script'], '#' ) . '([\#?][^"\']*)?["\'][^>]*>\s*</script>#i',
-				'',
-				$html
-			);
-			$stripped[] = $provider['embed_script'];
 		}
 		return $html;
 	}
@@ -221,23 +235,6 @@ class Meta_Embeds {
 			array(),
 			META_EMBEDS_VERSION
 		);
-	}
-
-	/**
-	 * Check if a post contains an embed matching any of the given patterns.
-	 *
-	 * @param WP_Post  $post     The post to check.
-	 * @param string[] $patterns Array of regex patterns to match.
-	 * @return bool
-	 */
-	private function post_has_embed( $post, $patterns ) {
-		foreach ( $patterns as $pattern ) {
-			if ( preg_match( $pattern, $post->post_content ) ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**

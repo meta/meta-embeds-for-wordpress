@@ -11,9 +11,9 @@
  * Plugin Name: Meta Embeds
  * Plugin URI:  https://github.com/facebook/meta-embeds-for-wordpress
  * Description: Embed Threads, Instagram, and Facebook content in your WordPress site. Paste a URL and get a rich embed — no access tokens required.
- * Version:     1.2.2
+ * Version:     1.3.0
  * Requires at least: 5.9
- * Tested up to:      6.9
+ * Tested up to:      7.1
  * Requires PHP:      7.4
  * Author:      Meta Platforms, Inc. and affiliates
  * Author URI:  https://developers.facebook.com/
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'META_EMBEDS_VERSION', '1.2.2' );
+define( 'META_EMBEDS_VERSION', '1.3.0' );
 define( 'META_EMBEDS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'META_EMBEDS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

@@ -2,9 +2,9 @@
 Contributors: facebook
 Tags: threads, instagram, facebook, embed, meta
 Requires at least: 5.9
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,8 @@ Embed Threads, Instagram, and Facebook content in your WordPress site. Paste a U
 
 = Features =
 
-* **Threads Embeds**: Paste a Threads post URL and get a rich, interactive embed.
+* **Threads Embeds**: Paste a Threads post or profile URL and get a rich, interactive embed.
+* **Threads Dark Mode**: Show Threads embeds in light mode, dark mode, or match each visitor's setting.
 * **Instagram Embeds**: Paste an Instagram image, video, or carousel post URL and get a rich, interactive embed.
 * **Facebook Embeds**: Paste a Facebook post or reel URL and get a rich, interactive embed.
 * **Block Editor Support**: Dedicated "Threads", "Instagram", and "Facebook" embed blocks with a live preview.
@@ -32,6 +33,7 @@ Embed Threads, Instagram, and Facebook content in your WordPress site. Paste a U
 
 * Post Permalink: `https://www.threads.com/@{username}/post/{media-shortcode}/`
 * Shorthand Post URL: `https://www.threads.com/t/{media-shortcode}/`
+* Profile: `https://www.threads.com/@{username}/`
 
 **Instagram:**
 
@@ -61,7 +63,11 @@ No. This plugin uses Meta's tokenless oEmbed APIs. No app creation, access token
 
 = Which Threads URLs are supported? =
 
-The plugin supports all public Threads post URLs in the format `threads.com/@{username}/post/{media-shortcode}` or `threads.com/t/{media-shortcode}`. Legacy `threads.net` URLs are also supported.
+The plugin supports all public Threads post URLs in the format `threads.com/@{username}/post/{media-shortcode}` or `threads.com/t/{media-shortcode}`, as well as profile URLs in the format `threads.com/@{username}`. Legacy `threads.net` URLs are also supported.
+
+= Can I show Threads embeds in dark mode? =
+
+Yes. In the Block Editor, select the Threads embed and choose Light, Dark, or Auto under **Theme** in the block settings. Auto matches each visitor's light or dark mode setting. In the Classic Editor, add `?theme=dark` or `?theme=auto` to the end of the Threads URL.
 
 = Which Instagram URLs are supported? =
 
@@ -88,6 +94,14 @@ WordPress Core is considering adding Threads as a built-in oEmbed provider in a 
 The plugin automatically detects if your WordPress version already includes a Threads oEmbed provider and skips duplicate registration. You can safely keep the plugin active for its additional features (dedicated embed blocks, optimized embed script loading, Instagram and Facebook support) or deactivate it if Core support is sufficient for your needs.
 
 == Changelog ==
+
+= 1.3.0 =
+* Added Threads profile embeds.
+* Added a Theme setting for Threads embeds, with Light, Dark, and Auto options.
+
+= 1.2.3 =
+* Fixed the Instagram and Facebook embed scripts loading twice on the same page.
+* Fixed embeds not loading their script on the home page, in archives, and in widgets.
 
 = 1.2.2 =
 * Trimmed short description to meet the 150-character WordPress.org limit.
@@ -120,6 +134,9 @@ The plugin automatically detects if your WordPress version already includes a Th
 * Added core deduplication to skip registration when WordPress already provides a Threads endpoint.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Adds Threads profile embeds and dark mode for Threads embeds.
 
 = 1.2.0 =
 Adds Facebook embed support — paste Facebook post and reel URLs for rich embeds.

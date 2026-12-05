@@ -4,7 +4,8 @@ Embed [Threads](https://www.threads.com), [Instagram](https://www.instagram.com)
 
 ## Features
 
-- **Threads Embeds**: Paste a Threads post URL and get a rich, interactive embed.
+- **Threads Embeds**: Paste a Threads post or profile URL and get a rich, interactive embed.
+- **Threads Dark Mode**: Show Threads embeds in light mode, dark mode, or match each visitor's setting.
 - **Instagram Embeds**: Paste an Instagram image, video, or carousel post URL and get a rich, interactive embed.
 - **Facebook Embeds**: Paste a Facebook post or reel URL and get a rich, interactive embed.
 - **Block Editor Support**: Dedicated "Threads", "Instagram", and "Facebook" embed blocks with a live preview.
@@ -18,6 +19,7 @@ Embed [Threads](https://www.threads.com), [Instagram](https://www.instagram.com)
 
 - Post Permalink: `https://www.threads.com/@{username}/post/{media-shortcode}/`
 - Shorthand Post URL: `https://www.threads.com/t/{media-shortcode}/`
+- Profile: `https://www.threads.com/@{username}/`
 
 **Instagram:**
 
@@ -66,7 +68,7 @@ https://www.facebook.com/kevinloveofficial/posts/pfbid0nWhZeiMVjzLHVjzR6QngXeVug
 
 The plugin handles the rest.
 
-**Threads:** Both `threads.com` and legacy `threads.net` URLs are supported, including `/t/` short links (e.g. `threads.com/t/{media-shortcode}`).
+**Threads:** Post and profile URLs are supported on both `threads.com` and legacy `threads.net`, including `/t/` short links (e.g. `threads.com/t/{media-shortcode}`). To change the theme, select the embed and choose Light, Dark, or Auto under **Theme** in the block settings. In the Classic Editor, add `?theme=dark` or `?theme=auto` to the end of the URL instead.
 
 **Instagram:** Post URLs (`instagram.com/p/{media-shortcode}`), reel URLs (`instagram.com/reel/{media-shortcode}`), and profile URLs (`instagram.com/{username}`) are supported.
 
