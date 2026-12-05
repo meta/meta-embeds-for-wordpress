@@ -110,7 +110,7 @@ class MetaEmbedsTest extends WP_UnitTestCase {
 	 */
 	public function test_threads_url_matching( $url, $expected ) {
 		$patterns = array(
-			'#https?://(www\.)?threads\.(com|net)/@[^/]+/post/.+#i',
+			'#https?://(www\.)?threads\.(com|net)/@.+#i',
 			'#https?://(www\.)?threads\.(com|net)/t/.+#i',
 		);
 
@@ -142,13 +142,92 @@ class MetaEmbedsTest extends WP_UnitTestCase {
 			'net without www'           => array( 'https://threads.net/@zuck/post/DUGwwelEh_K', true ),
 			'net short URL'             => array( 'https://www.threads.net/t/DUGwwelEh_K', true ),
 			'net short URL without www' => array( 'https://threads.net/t/DUGwwelEh_K', true ),
+			// Profile URLs.
+			'profile'                   => array( 'https://www.threads.com/@zuck', true ),
+			'profile trailing slash'    => array( 'https://www.threads.com/@zuck/', true ),
+			'profile without www'       => array( 'https://threads.com/@zuck', true ),
+			'profile with dots'         => array( 'https://www.threads.com/@some.user_1', true ),
+			'profile with query'        => array( 'https://www.threads.com/@zuck?theme=dark', true ),
+			'profile slash and query'   => array( 'https://www.threads.com/@zuck/?utm_source=share', true ),
+			'profile net'               => array( 'https://www.threads.net/@zuck', true ),
+			'post with theme query'     => array( 'https://www.threads.com/@zuck/post/C1234567890?theme=dark', true ),
 			// Invalid URLs.
-			'invalid - profile'         => array( 'https://www.threads.com/@zuck', false ),
 			'invalid - homepage'        => array( 'https://www.threads.com/', false ),
 			'invalid - search'          => array( 'https://www.threads.com/search', false ),
 			'invalid - other site'      => array( 'https://www.instagram.com/p/ABC123', false ),
 			'invalid - random text'     => array( 'not a url', false ),
 		);
+	}
+
+	/**
+	 * Test that a Threads profile URL uses the Threads oEmbed endpoint.
+	 */
+	public function test_threads_profile_uses_threads_endpoint() {
+		do_action( 'init' );
+
+		$provider = _wp_oembed_get_object()->get_provider( 'https://www.threads.com/@meta', array( 'discover' => false ) );
+
+		$this->assertSame( 'https://graph.threads.com/oembed', $provider );
+	}
+
+	/**
+	 * Test that the theme on a Threads URL is passed to the oEmbed API.
+	 *
+	 * @dataProvider threads_theme_provider
+	 * @param string      $url      The embedded URL.
+	 * @param string|null $expected The expected theme parameter, or null for none.
+	 */
+	public function test_threads_theme_added_to_fetch_url( $url, $expected ) {
+		$provider_url = 'https://graph.threads.com/oembed?maxwidth=600&url=' . rawurlencode( $url );
+
+		$filtered = Meta_Embeds::get_instance()->add_theme_to_fetch_url( $provider_url, $url );
+
+		$this->assertSame( $expected, wp_parse_args( wp_parse_url( $filtered, PHP_URL_QUERY ) )['theme'] ?? null );
+	}
+
+	/**
+	 * Data provider for Threads theme tests.
+	 */
+	public function threads_theme_provider() {
+		return array(
+			'no theme'          => array( 'https://www.threads.com/@meta', null ),
+			'dark profile'      => array( 'https://www.threads.com/@meta?theme=dark', 'dark' ),
+			'auto post'         => array( 'https://www.threads.com/@meta/post/DDzbnVKx57R?theme=auto', 'auto' ),
+			'with other params' => array( 'https://www.threads.com/@meta/?utm_source=x&theme=light', 'light' ),
+			'invalid theme'     => array( 'https://www.threads.com/@meta?theme=blue', null ),
+		);
+	}
+
+	/**
+	 * Test that providers without theme support are left alone.
+	 */
+	public function test_theme_not_added_for_other_providers() {
+		$provider_url = 'https://graph.facebook.com/v25.0/instagram_oembed?maxwidth=600&url=x';
+
+		$filtered = Meta_Embeds::get_instance()->add_theme_to_fetch_url( $provider_url, 'https://www.instagram.com/p/ABC/?theme=dark' );
+
+		$this->assertSame( $provider_url, $filtered );
+	}
+
+	/**
+	 * Test that the Threads script loads for a profile embed in the middle of a post.
+	 */
+	public function test_threads_script_loads_for_profile_embed() {
+		$post_id = self::factory()->post->create(
+			array( 'post_content' => "Intro.\n\nhttps://www.threads.com/@meta\n\nOutro." )
+		);
+		$fake    = function () {
+			// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Test data, not actual script output.
+			return '<blockquote class="text-post-media"></blockquote><script async src="https://www.threads.com/embed.js"></script>';
+		};
+		add_filter( 'pre_oembed_result', $fake );
+
+		$this->go_to( get_permalink( $post_id ) );
+		apply_filters( 'the_content', get_post( $post_id )->post_content );
+		do_action( 'wp_enqueue_scripts' );
+
+		remove_filter( 'pre_oembed_result', $fake );
+		$this->assertTrue( wp_script_is( 'meta-embeds-threads-sdk', 'enqueued' ) );
 	}
 
 	/**
@@ -417,6 +496,6 @@ class MetaEmbedsTest extends WP_UnitTestCase {
 		$this->assertTrue( defined( 'META_EMBEDS_VERSION' ) );
 		$this->assertTrue( defined( 'META_EMBEDS_PLUGIN_DIR' ) );
 		$this->assertTrue( defined( 'META_EMBEDS_PLUGIN_URL' ) );
-		$this->assertSame( '1.2.3', META_EMBEDS_VERSION );
+		$this->assertSame( '1.3.0', META_EMBEDS_VERSION );
 	}
 }
