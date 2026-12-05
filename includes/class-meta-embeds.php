@@ -33,17 +33,19 @@ class Meta_Embeds {
 	 *   - embed_script: Base URL of the embed SDK script (used for stripping inline tags).
 	 *   - enqueue_url: (optional) Full URL to enqueue if different from embed_script
 	 *                  (e.g. Facebook SDK requires a #xfbml=1 fragment to auto-render).
+	 *   - themes: (optional) Values the endpoint accepts for its `theme` parameter.
 	 *
 	 * @var array
 	 */
 	private $providers = array(
 		'threads'        => array(
 			'patterns'     => array(
-				'#https?://(www\.)?threads\.(com|net)/@[^/]+/post/.+#i',
+				'#https?://(www\.)?threads\.(com|net)/@[^/?\#]+(/post/[^/?\#]+)?/?(\?.*)?$#i',
 				'#https?://(www\.)?threads\.(com|net)/t/.+#i',
 			),
 			'endpoint'     => 'https://graph.threads.com/oembed',
 			'embed_script' => 'https://www.threads.com/embed.js',
+			'themes'       => array( 'light', 'dark', 'auto' ),
 		),
 		'instagram'      => array(
 			'patterns'     => array(
@@ -90,6 +92,7 @@ class Meta_Embeds {
 		add_action( 'init', array( $this, 'register_oembed_providers' ) );
 		add_action( 'init', array( $this, 'register_block_variations' ) );
 		add_filter( 'embed_oembed_html', array( $this, 'filter_embed_html' ) );
+		add_filter( 'oembed_fetch_url', array( $this, 'add_theme_to_fetch_url' ), 10, 2 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_assets' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_info' ), 10, 3 );
 	}
@@ -136,13 +139,38 @@ class Meta_Embeds {
 	}
 
 	/**
+	 * Pass the embed's theme (light, dark, or auto) along to providers that support it.
+	 *
+	 * The theme is saved on the embed URL, for example
+	 * https://www.threads.com/@meta?theme=dark.
+	 *
+	 * @param string $provider_url The oEmbed request URL.
+	 * @param string $url          The URL being embedded.
+	 * @return string
+	 */
+	public function add_theme_to_fetch_url( $provider_url, $url ) {
+		foreach ( $this->providers as $provider ) {
+			if ( empty( $provider['themes'] ) || 0 !== strpos( $provider_url, $provider['endpoint'] . '?' ) ) {
+				continue;
+			}
+
+			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+			if ( isset( $query['theme'] ) && in_array( $query['theme'], $provider['themes'], true ) ) {
+				$provider_url = add_query_arg( 'theme', $query['theme'], $provider_url );
+			}
+		}
+
+		return $provider_url;
+	}
+
+	/**
 	 * Register block editor variations for embed blocks.
 	 */
 	public function register_block_variations() {
 		wp_register_script(
 			'meta-embeds-block-variations',
 			META_EMBEDS_PLUGIN_URL . 'src/blocks/meta-embed/index.js',
-			array( 'wp-blocks', 'wp-i18n', 'wp-element', 'wp-dom-ready' ),
+			array( 'wp-blocks', 'wp-i18n', 'wp-element', 'wp-dom-ready', 'wp-hooks', 'wp-compose', 'wp-block-editor', 'wp-components', 'wp-url' ),
 			META_EMBEDS_VERSION,
 			true
 		);
