@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.2.3
+
+* Fixed the Instagram and Facebook embed scripts loading twice on the same page.
+* Fixed embeds not loading their script on the home page, in archives, and in widgets.
+
 ## 1.2.2
 
 * Trimmed short description to meet the 150-character WordPress.org limit.
