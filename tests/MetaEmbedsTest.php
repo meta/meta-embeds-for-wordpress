@@ -369,12 +369,69 @@ class MetaEmbedsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that SDK script tags are stripped even when the response uses a
+	 * different subdomain, language, or version than the plugin.
+	 *
+	 * @dataProvider sdk_script_variant_provider
+	 * @param string $script The script tag from the oEmbed response.
+	 * @param string $handle The handle we expect to be enqueued instead.
+	 */
+	public function test_filter_embed_html_strips_sdk_variants( $script, $handle ) {
+		wp_dequeue_script( $handle );
+
+		$filtered = Meta_Embeds::get_instance()->filter_embed_html( '<blockquote>Content</blockquote>' . $script );
+
+		$this->assertSame( '<blockquote>Content</blockquote>', $filtered );
+		$this->assertTrue( wp_script_is( $handle, 'enqueued' ) );
+	}
+
+	/**
+	 * Data provider for SDK script variant tests.
+	 */
+	public function sdk_script_variant_provider() {
+		// phpcs:disable WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Test data, not actual script output.
+		return array(
+			'instagram platform script' => array( '<script async src="//platform.instagram.com/en_US/embeds.js"></script>', 'meta-embeds-instagram-sdk' ),
+			'facebook other locale'     => array( '<script async="1" defer="1" crossorigin="anonymous" src="https://connect.facebook.net/de_DE/sdk.js#xfbml=1&amp;version=v27.0"></script>', 'meta-embeds-facebook-post-sdk' ),
+			'threads script'            => array( '<script async src="https://www.threads.com/embed.js"></script>', 'meta-embeds-threads-sdk' ),
+		);
+		// phpcs:enable WordPress.WP.EnqueuedResources.NonEnqueuedScript
+	}
+
+	/**
+	 * Test that scripts from look-alike domains are preserved.
+	 */
+	public function test_filter_embed_html_preserves_lookalike_domains() {
+		// phpcs:disable WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Test data, not actual script output.
+		$html = '<script src="https://notinstagram.com/embed.js"></script>'
+			. '<script src="https://example.com/connect.facebook.net/sdk.js"></script>';
+		// phpcs:enable WordPress.WP.EnqueuedResources.NonEnqueuedScript
+
+		$this->assertSame( $html, Meta_Embeds::get_instance()->filter_embed_html( $html ) );
+	}
+
+	/**
+	 * Test that the Facebook SDK is enqueued in the language of the stripped tag.
+	 */
+	public function test_filter_embed_html_keeps_facebook_locale() {
+		wp_deregister_script( 'meta-embeds-facebook-post-sdk' );
+
+		// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Test data, not actual script output.
+		Meta_Embeds::get_instance()->filter_embed_html( '<script async defer src="https://connect.facebook.net/de_DE/sdk.js#xfbml=1&amp;version=v27.0"></script>' );
+
+		$this->assertSame(
+			'https://connect.facebook.net/de_DE/sdk.js#xfbml=1&version=v25.0',
+			wp_scripts()->registered['meta-embeds-facebook-post-sdk']->src
+		);
+	}
+
+	/**
 	 * Test that plugin constants are defined.
 	 */
 	public function test_constants_defined() {
 		$this->assertTrue( defined( 'META_EMBEDS_VERSION' ) );
 		$this->assertTrue( defined( 'META_EMBEDS_PLUGIN_DIR' ) );
 		$this->assertTrue( defined( 'META_EMBEDS_PLUGIN_URL' ) );
-		$this->assertSame( '1.2.2', META_EMBEDS_VERSION );
+		$this->assertSame( '1.2.3', META_EMBEDS_VERSION );
 	}
 }

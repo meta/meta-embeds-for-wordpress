@@ -2,9 +2,9 @@
 Contributors: facebook
 Tags: threads, instagram, facebook, embed, meta
 Requires at least: 5.9
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,6 +88,10 @@ WordPress Core is considering adding Threads as a built-in oEmbed provider in a 
 The plugin automatically detects if your WordPress version already includes a Threads oEmbed provider and skips duplicate registration. You can safely keep the plugin active for its additional features (dedicated embed blocks, optimized embed script loading, Instagram and Facebook support) or deactivate it if Core support is sufficient for your needs.
 
 == Changelog ==
+
+= 1.2.3 =
+* Fixed the Instagram and Facebook embed scripts loading twice on the same page.
+* Fixed embeds not loading their script on the home page, in archives, and in widgets.
 
 = 1.2.2 =
 * Trimmed short description to meet the 150-character WordPress.org limit.
