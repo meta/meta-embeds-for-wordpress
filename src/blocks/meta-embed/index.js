@@ -12,7 +12,12 @@
 (function (wp) {
 	const { registerBlockVariation, unregisterBlockVariation } = wp.blocks;
 	const { __ } = wp.i18n;
-	const { createElement } = wp.element;
+	const { createElement, Fragment } = wp.element;
+	const { addFilter } = wp.hooks;
+	const { createHigherOrderComponent } = wp.compose;
+	const { InspectorControls } = wp.blockEditor;
+	const { PanelBody, SelectControl } = wp.components;
+	const { addQueryArgs, getQueryArg, removeQueryArgs } = wp.url;
 
 	/**
 	 * Threads icon SVG.
@@ -63,15 +68,92 @@
 		name: 'threads',
 		title: __('Threads Embed', 'meta-embeds'),
 		icon: ThreadsIcon,
-		description: __('Embed a Threads post.', 'meta-embeds'),
+		description: __('Embed a Threads post or profile.', 'meta-embeds'),
 		patterns: [
-			/^https?:\/\/(?:www\.)?threads\.(?:com|net)\/(?:@[^/]+\/post\/|t\/).+/i,
+			/^https?:\/\/(?:www\.)?threads\.(?:com|net)\/(?:@[^/?#]+(?:\/post\/[^/?#]+)?\/?(?:\?.*)?$|t\/.+)/i,
 		],
 		attributes: {
 			providerNameSlug: 'threads',
 			responsive: true,
 		},
 	});
+
+	/**
+	 * Add a Theme setting to Threads embeds.
+	 *
+	 * The theme is saved on the embed URL (for example, ?theme=dark), so the
+	 * editor preview and the published page always match.
+	 */
+	const withThreadsThemeControl = createHigherOrderComponent(
+		(BlockEdit) => (props) => {
+			const { name, attributes, setAttributes } = props;
+
+			if (
+				name !== 'core/embed' ||
+				attributes.providerNameSlug !== 'threads' ||
+				!attributes.url
+			) {
+				return createElement(BlockEdit, props);
+			}
+
+			const onChange = (theme) => {
+				const url = removeQueryArgs(attributes.url, 'theme');
+				setAttributes({
+					url: 'light' === theme ? url : addQueryArgs(url, { theme }),
+				});
+			};
+
+			// Remount the embed when the URL changes. Otherwise, switching to a
+			// theme whose preview is already cached reuses the preview iframe,
+			// where the Threads embed script won't run again.
+			return createElement(
+				Fragment,
+				null,
+				createElement(BlockEdit, { ...props, key: attributes.url }),
+				createElement(
+					InspectorControls,
+					null,
+					createElement(
+						PanelBody,
+						{ title: __('Threads Settings', 'meta-embeds') },
+						createElement(SelectControl, {
+							label: __('Theme', 'meta-embeds'),
+							value:
+								getQueryArg(attributes.url, 'theme') || 'light',
+							options: [
+								{
+									label: __('Light', 'meta-embeds'),
+									value: 'light',
+								},
+								{
+									label: __('Dark', 'meta-embeds'),
+									value: 'dark',
+								},
+								{
+									label: __('Auto', 'meta-embeds'),
+									value: 'auto',
+								},
+							],
+							onChange,
+							help: __(
+								'Auto matches each visitor’s light or dark mode setting.',
+								'meta-embeds'
+							),
+							__nextHasNoMarginBottom: true,
+							__next40pxDefaultSize: true,
+						})
+					)
+				)
+			);
+		},
+		'withThreadsThemeControl'
+	);
+
+	addFilter(
+		'editor.BlockEdit',
+		'meta-embeds/threads-theme-control',
+		withThreadsThemeControl
+	);
 
 	/**
 	 * Replace Core's Instagram and Facebook embed variations with ours
